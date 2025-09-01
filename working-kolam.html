@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Working Kolam Generator</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #111;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        h1 {
+            margin-bottom: 20px;
+        }
+        
+        canvas {
+            border: 2px solid #333;
+            border-radius: 10px;
+            background: black;
+        }
+        
+        .controls {
+            margin-top: 20px;
+        }
+        
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #ff6600;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        button:hover {
+            background: #ff8833;
+        }
+    </style>
+</head>
+<body>
+    <h1>🌺 Live Kolam Art Generator 🌺</h1>
+    <canvas id="canvas" width="600" height="600"></canvas>
+    
+    <div class="controls">
+        <button onclick="generateNewKolam()">Generate New Kolam</button>
+        <button onclick="clearCanvas()">Clear</button>
+        <button onclick="startAnimation()">Start Animation</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const centerX = 300;
+        const centerY = 300;
+        let animationId = null;
+        let time = 0;
+
+        // Immediately generate a pattern when page loads
+        window.onload = function() {
+            console.log('Page loaded - generating Kolam...');
+            generateNewKolam();
+        };
+
+        function clearCanvas() {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, 600, 600);
+            console.log('Canvas cleared');
+        }
+
+        function generateNewKolam() {
+            console.log('Generating new Kolam pattern...');
+            clearCanvas();
+            
+            // Generate multiple beautiful patterns
+            drawFlowerPattern();
+            drawSpiralPattern();
+            drawConcentricRings();
+            drawMandalaPattern();
+            
+            console.log('Kolam patterns generated successfully!');
+        }
+
+        function drawFlowerPattern() {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 10;
+            ctx.lineCap = 'round';
+            
+            const petals = 8;
+            for (let i = 0; i < petals; i++) {
+                const angle = (i / petals) * Math.PI * 2;
+                
+                ctx.beginPath();
+                for (let t = 0; t <= 1; t += 0.01) {
+                    const petalAngle = angle + Math.sin(t * Math.PI) * 0.6;
+                    const r = 100 * (0.2 + 0.8 * Math.sin(t * Math.PI));
+                    const wobble = Math.sin(t * Math.PI * 4) * 8;
+                    const x = centerX + (r + wobble) * Math.cos(petalAngle);
+                    const y = centerY + (r + wobble) * Math.sin(petalAngle);
+                    
+                    if (t === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function drawSpiralPattern() {
+            ctx.strokeStyle = '#ffaa00';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = '#ffaa00';
+            ctx.shadowBlur = 8;
+            
+            ctx.beginPath();
+            for (let t = 0; t <= 8 * Math.PI; t += 0.05) {
+                const r = t * 6;
+                const wave = Math.sin(t * 3) * 12;
+                const pulse = Math.sin(t * 0.5) * 5;
+                const x = centerX + (r + wave + pulse) * Math.cos(t);
+                const y = centerY + (r + wave + pulse) * Math.sin(t);
+                
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        function drawConcentricRings() {
+            const colors = ['#00aaff', '#00ff88', '#ff6600', '#ff0088'];
+            
+            for (let ring = 0; ring < 4; ring++) {
+                ctx.strokeStyle = colors[ring];
+                ctx.lineWidth = 2;
+                ctx.shadowColor = colors[ring];
+                ctx.shadowBlur = 6;
+                
+                const radius = 30 + ring * 35;
+                const waves = 6 + ring * 3;
+                
+                ctx.beginPath();
+                for (let t = 0; t <= Math.PI * 2; t += 0.01) {
+                    const r = radius + 15 * Math.sin(t * waves);
+                    const x = centerX + r * Math.cos(t);
+                    const y = centerY + r * Math.sin(t);
+                    
+                    if (t === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.stroke();
+            }
+        }
+
+        function drawMandalaPattern() {
+            ctx.strokeStyle = '#ff88ff';
+            ctx.lineWidth = 1.5;
+            ctx.shadowColor = '#ff88ff';
+            ctx.shadowBlur = 5;
+            
+            const segments = 12;
+            for (let seg = 0; seg < segments; seg++) {
+                const baseAngle = (seg / segments) * Math.PI * 2;
+                
+                ctx.beginPath();
+                for (let t = 0; t <= 1; t += 0.02) {
+                    const angle = baseAngle + t * Math.PI * 0.5;
+                    const r = 50 + 30 * Math.sin(t * Math.PI * 2);
+                    const x = centerX + r * Math.cos(angle);
+                    const y = centerY + r * Math.sin(angle);
+                    
+                    if (t === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function startAnimation() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+                return;
+            }
+            
+            function animate() {
+                time += 0.02;
+                clearCanvas();
+                drawAnimatedKolam();
+                animationId = requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+
+        function drawAnimatedKolam() {
+            // Animated breathing flower
+            ctx.strokeStyle = `hsl(${(time * 50) % 360}, 70%, 70%)`;
+            ctx.lineWidth = 3;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = ctx.strokeStyle;
+            
+            const petals = 8;
+            for (let i = 0; i < petals; i++) {
+                const angle = (i / petals) * Math.PI * 2 + time;
+                const breathe = 1 + Math.sin(time * 2) * 0.3;
+                
+                ctx.beginPath();
+                for (let t = 0; t <= 1; t += 0.02) {
+                    const petalAngle = angle + Math.sin(t * Math.PI + time) * 0.5;
+                    const r = 80 * breathe * (0.3 + 0.7 * Math.sin(t * Math.PI));
+                    const x = centerX + r * Math.cos(petalAngle);
+                    const y = centerY + r * Math.sin(petalAngle);
+                    
+                    if (t === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+            
+            // Animated spiral
+            ctx.strokeStyle = `hsl(${(time * 30 + 60) % 360}, 80%, 60%)`;
+            ctx.lineWidth = 2;
+            
+            ctx.beginPath();
+            for (let t = 0; t <= 6 * Math.PI; t += 0.1) {
+                const r = t * 8;
+                const wave = Math.sin(t * 2 + time * 3) * 15;
+                const x = centerX + (r + wave) * Math.cos(t + time);
+                const y = centerY + (r + wave) * Math.sin(t + time);
+                
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+
+        // Auto-generate pattern immediately
+        setTimeout(generateNewKolam, 100);
+    </script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+/* Kolam Art Generator - Minimal Clean Styles */
+
+/* CSS Variables */
+:root {
+    --primary: #1a1a1a;
+    --secondary: #6b7280;
+    --accent: #ea580c;
+    --border: #e5e7eb;
+    --background: #fafafa;
+    --surface: #ffffff;
+}
+
+/* Kolam Art Generator - Dark Mode Styles */
+
+/* CSS Variables */
+:root {
+    --primary: #fb923c;
+    --primary-hover: #f97316;
+    --secondary: #6b7280;
+    --bg-primary: #111827;
+    --bg-secondary: #1f2937;
+    --bg-tertiary: #374151;
+    --border: #4b5563;
+    --text-primary: #f9fafb;
+    --text-secondary: #d1d5db;
+    --text-tertiary: #9ca3af;
+}
+
+/* Base Styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+/* Canvas Styles */
+#kolamCanvas {
+    touch-action: none;
+    image-rendering: crisp-edges;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+}
+
+/* Custom Range Input Styles */
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-track {
+    background: var(--bg-tertiary);
+    height: 4px;
+    border-radius: 2px;
+}
+
+input[type="range"]::-moz-range-track {
+    background: var(--bg-tertiary);
+    height: 4px;
+    border-radius: 2px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--primary);
+    height: 16px;
+    width: 16px;
+    border-radius: 50%;
+    margin-top: -6px;
+    box-shadow: 0 0 4px rgba(251, 146, 60, 0.5);
+}
+
+input[type="range"]::-moz-range-thumb {
+    border: none;
+    background: var(--primary);
+    height: 16px;
+    width: 16px;
+    border-radius: 50%;
+    box-shadow: 0 0 4px rgba(251, 146, 60, 0.5);
+}
+
+/* Color Picker Dark Mode */
+input[type="color"] {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+    padding: 2px;
+}
+
+input[type="color"]::-webkit-color-swatch {
+    border: none;
+    border-radius: 4px;
+}
+
+/* --- Control panel / right-side UI theme --- */
+.control-section {
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border: 1px solid rgba(255,255,255,0.03);
+    padding: 1rem;
+    border-radius: 1rem;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 8px 24px rgba(2,6,23,0.6);
+}
+
+.control-label {
+    display: block;
+    font-size: 0.675rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+    margin-bottom: 0.6rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Buttons */
+.btn-primary {
+    background: linear-gradient(90deg, var(--primary), var(--primary-hover));
+    color: var(--text-primary);
+    padding: 0.55rem 1rem;
+    border-radius: 999px;
+    border: none;
+    box-shadow: 0 8px 24px rgba(234,88,12,0.14);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+}
+
+.btn-secondary {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.04);
+    color: var(--text-primary);
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.7rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+}
+
+.btn-secondary:hover {
+    background: rgba(255,255,255,0.02);
+    transform: translateY(-1px);
+}
+
+/* Color preset buttons inside the control panel */
+#colorPresets button {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.05);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#colorPresets button:hover {
+    transform: scale(1.08);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+}
+
+/* Focus Styles */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* Smooth Transitions */
+button,
+input,
+select {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Select Dark Mode */
+select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 0.5rem center;
+    background-repeat: no-repeat;
+    background-size: 1.5em 1.5em;
+    padding-right: 2.5rem;
+}
+
+/* Mobile Responsive Adjustments */
+@media (max-width: 1024px) {
+    main {
+        padding: 1rem !important;
+    }
+    
+    .lg\:flex {
+        flex-direction: column;
+    }
+    
+    .lg\:w-80 {
+        width: 100%;
+        max-width: 100%;
+    }
+    
+    #kolamCanvas {
+        max-height: 60vh;
+        width: auto !important;
+        height: auto !important;
+    }
+    
+    .control-section {
+        padding: 1rem;
+    }
+    
+    /* Mobile-optimized controls */
+    aside {
+        position: sticky;
+        bottom: 0;
+        background: var(--bg-secondary);
+        border-top: 1px solid var(--border);
+        padding: 1rem;
+        border-radius: 1.5rem 1.5rem 0 0;
+        box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+}
+
+@media (max-width: 640px) {
+    header h1 {
+        font-size: 1.125rem;
+    }
+    
+    .control-label {
+        font-size: 0.625rem;
+    }
+    
+    button {
+        font-size: 0.875rem;
+        padding: 0.5rem 1rem;
+    }
+    
+    #kolamCanvas {
+        border-radius: 1rem;
+    }
+}
+
+/* Print Styles */
+@media print {
+    header, aside, footer {
+        display: none;
+    }
+    
+    main {
+        padding: 0;
+    }
+    
+    #kolamCanvas {
+        border: none;
+        box-shadow: none;
+        background: white !important;
+    }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--border);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .flex-wrap {
+        flex-direction: column;
+    }
+    
+    .w-80 {
+        width: 100%;
+        max-width: 600px;
+    }
+    
+    #kolamCanvas {
+        width: 100%;
+        max-width: 400px;
+        height: auto;
+    }
+    
+    .text-4xl {
+        font-size: 2rem;
+    }
+    
+    .p-6 {
+        padding: 1rem;
+    }
+    
+    .container {
+        padding: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .grid-cols-2 {
+        grid-template-columns: 1fr;
+    }
+    
+    #colorPresets {
+        flex-wrap: wrap;
+    }
+    
+    .text-2xl {
+        font-size: 1.5rem;
+    }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+    button {
+        border: 2px solid currentColor;
+    }
+    
+    #kolamCanvas {
+        border-width: 3px;
+    }
+}
+
+/* Print styles */
+@media print {
+    body {
+        background: white !important;
+    }
+    
+    .bg-white {
+        box-shadow: none !important;
+    }
+    
+    button, aside {
+        display: none !important;
+    }
+    
+    #kolamCanvas {
+        border: 1px solid black;
+    }
+}
+
+/* Focus styles for accessibility */
+button:focus,
+input:focus,
+select:focus {
+    outline: 2px solid #f97316;
+    outline-offset: 2px;
+}
+
+/* Smooth scrolling */
+html {
+    scroll-behavior: smooth;
+}

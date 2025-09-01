@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kolam Vision - Hand-Tracked Sacred Geometry</title>
+    <meta name="description" content="Create beautiful kolam patterns with your hands using camera tracking">
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- p5.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    
+    <!-- ml5.js for hand tracking -->
+    <script src="https://cdn.jsdelivr.net/npm/ml5@0.12.2/dist/ml5.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Tamil:wght@300;400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        .font-tamil { font-family: 'Noto Sans Tamil', sans-serif; }
+        
+        #canvas-container {
+            position: relative;
+            background: #000;
+            overflow: hidden;
+            min-height: 500px;
+            border-radius: 16px;
+        }
+        
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: white;
+            z-index: 100;
+            border-radius: 16px;
+        }
+        
+        .pattern-preview {
+            aspect-ratio: 1;
+            border: 2px solid #374151;
+            border-radius: 12px;
+            background: #1f2937;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            padding: 0.5rem;
+        }
+        
+        .pattern-preview:hover {
+            border-color: #f97316;
+            transform: scale(1.05);
+            background: #292524;
+        }
+        
+        .pattern-preview.active {
+            border-color: #f97316;
+            background: #7c2d12;
+            box-shadow: 0 0 20px rgba(249, 115, 22, 0.4);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .pulse-animation {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .glass-effect {
+            background: rgba(31, 41, 55, 0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(75, 85, 99, 0.3);
+        }
+
+        /* Hide scrollbar but keep functionality */
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .overlay-instructions {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(31, 41, 55, 0.8);
+            color: #fff;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            z-index: 200;
+            display: inline-flex;
+            gap: 10px;
+            align-items: center;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', monospace;
+            font-weight: 600;
+            /* Keep overlay on a single line */
+            white-space: nowrap;
+            max-width: calc(100% - 48px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .overlay-separator { opacity: 0.8; color: #f3f4f6; margin: 0 6px; font-family: inherit; font-weight: inherit; }
+        .overlay-main { font-weight: 600; font-family: inherit; }
+        .contest-text { font-size: 0.8rem; color: #e5e7eb; opacity: 0.95; margin-left: 6px; font-family: inherit; font-weight: 600; }
+        .clear-timer { font-weight: 700; color: #ffd54d; margin-right: 6px; font-family: inherit; }
+
+        .fs-center-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 210;
+            pointer-events: none;
+            text-align: center;
+        }
+        .fs-center-text .fs-center-inner {
+            background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            padding: 28px 34px;
+            border-radius: 16px;
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255,255,255,0.06);
+            display: inline-block;
+        }
+        .fs-center-text h1 {
+            margin: 0;
+            color: #fff;
+            font-size: 2.2rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', monospace;
+            letter-spacing: -0.02em;
+            font-weight: 600;
+        }
+        .fs-center-text .sub {
+            margin-top: 8px;
+            color: rgba(255,255,255,0.85);
+            font-size: 0.95rem;
+        }
+
+        /* Full-screen mode styles */
+        .full-screen-mode #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 60;
+            border-radius: 0;
+            padding: 0.5rem;
+            background: #000;
+        }
+        .full-screen-mode aside,
+        .full-screen-mode main > .max-w-7xl,
+        .full-screen-mode header {
+            display: none !important;
+        }
+
+        .fs-toolbar {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 220;
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .fs-toolbar button {
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.08);
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+
+        /* Mini camera preview styles */
+        .mini-preview {
+            position: absolute;
+            width: 220px;
+            height: 140px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 230;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            border: 2px solid rgba(255,255,255,0.06);
+            background: #000;
+            pointer-events: none;
+        }
+
+        .hand-presence {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            background: rgba(239,68,68,0.9);
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            pointer-events: none;
+        }
+
+        .mini-preview.hand-detected .hand-presence {
+            background: rgba(16,185,129,0.95);
+        }
+
+        /* Full-screen center text */
+        .fs-center-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            z-index: 110;
+            pointer-events: none;
+        }
+        .fs-center-text h1 {
+            font-size: 2.5rem;
+            margin: 0;
+            line-height: 1.2;
+        }
+        .fs-center-text .sub {
+            font-size: 1.125rem;
+            margin-top: 0.5rem;
+            opacity: 0.8;
+        }
+
+    </style>
+</head>
+<body class="bg-gray-900 min-h-screen antialiased">
+    <!-- Header -->
+    <header class="bg-gray-800/80 backdrop-blur-md border-b border-gray-700 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <h1 class="text-2xl font-bold text-gray-100">Kolam Vision</h1>
+                    <span class="ml-3 text-2xl">✋</span>
+                    <span class="ml-3 text-sm text-gray-400 font-tamil">கோலம்</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="handStatus" class="text-sm text-gray-400 flex items-center">
+                        <span class="inline-block w-2 h-2 bg-gray-500 rounded-full mr-2 pulse-animation"></span>
+                        <span id="handStatusText">Initializing...</span>
+                    </div>
+                    <button id="toggleFullScreen" class="ml-2 px-3 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded text-sm">Full Screen</button>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid lg:grid-cols-3 gap-6">
+            <!-- Canvas Section -->
+            <div class="lg:col-span-2 space-y-4">
+                <div class="bg-gray-800 rounded-2xl p-4 shadow-2xl">
+                    <div id="canvas-container" class="relative w-full">
+                        <!-- p5.js canvas will be inserted here -->
+                        <div class="loading-overlay" id="loadingOverlay">
+                            <div class="text-center">
+                                <div class="mb-6">
+                                    <svg class="animate-spin h-16 w-16 mx-auto text-orange-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                </div>
+                                <p class="text-xl mb-2 font-semibold">Setting up camera...</p>
+                                <p class="text-sm text-gray-400" id="loadingMessage">Please allow camera access when prompted</p>
+                            </div>
+                        </div>
+
+                        <!-- Overlay instructions for full-screen / minimal UI -->
+                        <div id="overlayInstructions" class="overlay-instructions hidden">
+                            <span id="clearTimer" class="clear-timer hidden"></span>
+                            <span class="overlay-separator">•</span>
+                            <span class="overlay-main">Use index finger to draw</span>
+                            <span class="overlay-separator">•</span>
+                            <span class="contest-text">Take a picture of your art — the best one will win a goodie!</span>
+                        </div>
+
+                        <!-- Full-screen center decorative text (only visible in full-screen) -->
+                        <div id="fsCenterText" class="fs-center-text hidden" aria-hidden="true">
+                            <div class="fs-center-inner">
+                                <h1>Draw some pretty flowers 🌸</h1>
+                                <p class="sub">Wave the camera with your finger to begin painting</p>
+                            </div>
+                        </div>
+
+                        <!-- Full-screen toolbar (shown in full-screen mode) -->
+                        <div id="fsToolbar" class="fs-toolbar hidden">
+                            <button id="fsRegister">Register for Hackathon</button>
+                        </div>
+
+                        <!-- Mini camera preview (center) -->
+                        <div id="miniPreviewContainer" class="mini-preview hidden" aria-hidden="true">
+                            <video id="miniPreview" autoplay muted playsinline style="width:100%;height:100%;object-fit:cover;border-radius:8px;"></video>
+                            <div id="handPresence" class="hand-presence">No hand</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Instructions -->
+                <div class="glass-effect rounded-xl p-4">
+                    <h3 class="text-sm font-semibold text-gray-100 mb-3">How to use:</h3>
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                        <div class="flex items-start gap-2">
+                            <span class="text-lg">✋</span>
+                            <div>
+                                <p class="text-gray-300 font-medium">Show Hand</p>
+                                <p class="text-gray-500">Face your palm to camera</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-lg">👆</span>
+                            <div>
+                                <p class="text-gray-300 font-medium">Draw</p>
+                                <p class="text-gray-500">Use index finger</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-lg">✌️</span>
+                            <div>
+                                <p class="text-gray-300 font-medium">Pause</p>
+                                <p class="text-gray-500">Show two fingers</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2">
+                            <span class="text-lg">🤚</span>
+                            <div>
+                                <p class="text-gray-300 font-medium">Clear</p>
+                                <p class="text-gray-500">Open palm fully</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Control Panel -->
+            <aside class="space-y-4 hide-scrollbar" style="max-height: calc(100vh - 120px); overflow-y: auto;">
+                <!-- Pattern Selection -->
+                <div class="glass-effect rounded-2xl p-4">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Kolam Pattern</h3>
+                    <div class="grid grid-cols-4 gap-2">
+                        <div class="pattern-preview active" data-pattern="mandala" title="Mandala">
+                            <span>☸️</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="lotus" title="Lotus">
+                            <span>🪷</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="star" title="Star">
+                            <span>⭐</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="flower" title="Flower">
+                            <span>🌺</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="spiral" title="Spiral">
+                            <span>🌀</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="geometric" title="Geometric">
+                            <span>⬡</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="sun" title="Sun">
+                            <span>☀️</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="chakra" title="Chakra">
+                            <span>❋</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="petal" title="Petal Burst">
+                            <span>🌸</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="rainbowFlower" title="Rainbow Flower">
+                            <span>🌈</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="neonBloom" title="Neon Bloom">
+                            <span>⚡</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="confetti" title="Confetti">
+                            <span>🎉</span>
+                        </div>
+                        <div class="pattern-preview" data-pattern="prismStar" title="Prism Star">
+                            <span>🔺</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Settings -->
+                <div class="glass-effect rounded-2xl p-4">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Settings</h3>
+                    
+                    <!-- Symmetry -->
+                    <div class="mb-4">
+                        <label class="text-xs text-gray-400 mb-2 block">Symmetry</label>
+                        <select id="symmetry" class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 focus:border-orange-500 focus:outline-none">
+                            <option value="4">4-fold</option>
+                            <option value="6">6-fold</option>
+                            <option value="8" selected>8-fold</option>
+                            <option value="12">12-fold</option>
+                            <option value="16">16-fold</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Complexity -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs text-gray-400">Complexity</label>
+                            <span id="complexityValue" class="text-xs text-gray-500">5</span>
+                        </div>
+                        <input type="range" id="complexity" min="1" max="10" value="5" class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-600">
+                    </div>
+                    
+                    <!-- Trail Effect -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs text-gray-400">Trail Effect</label>
+                            <span id="trailValue" class="text-xs text-gray-500">50%</span>
+                        </div>
+                        <input type="range" id="trail" min="0" max="100" value="50" class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-600">
+                    </div>
+                    
+                    <!-- Color Mode -->
+                    <div>
+                        <label class="text-xs text-gray-400 mb-2 block">Color Mode</label>
+                        <select id="colorMode" class="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-300 focus:border-orange-500 focus:outline-none">
+                            <option value="white">Pure White</option>
+                            <option value="rainbow">Rainbow</option>
+                            <option value="golden">Golden</option>
+                            <option value="sunset">Sunset</option>
+                            <option value="ocean">Ocean</option>
+                            <option value="forest">Forest</option>
+                            <option value="neon">Neon</option>
+                            <option value="psychedelic">Psychedelic</option>
+                            <option value="pastel">Pastel</option>
+                            <option value="aurora">Aurora</option>
+                            <option value="cotton">Cotton Candy</option>
+                        </select>
+                    </div>
+
+                    <!-- Camera Orientation -->
+                    <div>
+                        <label class="text-xs text-gray-400 mb-2 block">Camera Orientation</label>
+                        <div class="flex items-center gap-2">
+                            <select id="cameraOrientation" class="px-2 py-1 bg-gray-800 border border-gray-700 rounded text-sm text-gray-300">
+                                <option value="0">0°</option>
+                                <option value="90">90° CW</option>
+                                <option value="180">180°</option>
+                                <option value="270">90° CCW</option>
+                            </select>
+                            <label class="text-xs text-gray-400 flex items-center gap-2">
+                                <input id="cameraFlip" type="checkbox" class="accent-orange-600" /> <span>Mirror</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Actions -->
+                <div class="glass-effect rounded-2xl p-4">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Actions</h3>
+                    <div class="space-y-2">
+                        <button id="clearCanvas" class="w-full px-4 py-2.5 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-lg transition-colors text-sm font-medium">
+                            Clear Canvas
+                        </button>
+                        <button id="toggleVideo" class="w-full px-4 py-2.5 bg-gray-700 hover:bg-gray-600 text-gray-200 rounded-lg transition-colors text-sm font-medium">
+                            Toggle Camera View
+                        </button>
+                        <button id="downloadImage" class="w-full px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-colors text-sm font-medium">
+                            Download Kolam
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Status -->
+                <div class="text-center py-4">
+                    <p id="gestureStatus" class="text-sm text-gray-300 mb-2 font-medium">Ready to draw</p>
+                    <p class="text-xs text-gray-500 font-tamil">கைகளால் கோலம் வரையுங்கள்</p>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- p5.js Sketch -->
+    <script>
+        let video;
+        let handpose;
+        let predictions = [];
+        let canvas;
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let kolamGraphics;
+        let videoVisible = false;
+        let pointerX = null;
+        let pointerY = null;
+        const pointerSmoothing = 0.35;
+
+        // Camera orientation / mounting adjustments
+        let cameraRotation = '0'; // '0', '90', '180', '270'
+        let cameraFlip = false;   // mirror horizontally
+        let cameraActive = false; // whether a camera stream is currently running
+        let cameraStream = null;
+
+        // Gesture stability (debounce) to avoid flicker
+        let lastDetectedGesture = 'none';
+        let gestureStableCount = 0;
+
+        // Tolerate brief frame dropouts so short camera glitches don't clear or stop drawing
+        let missedFrames = 0;
+        const MISSED_FRAMES_TO_RESET = 8;
+
+        // Require the hand to be present for a short duration before allowing a destructive "clear" gesture
+        let handPresentFrames = 0;
+        const HAND_PRESENT_FOR_CLEAR = 12;
+
+        // Landmark smoothing history to reduce per-frame jitter
+        const LANDMARK_HISTORY = 6;
+        let landmarkHistory = []; // array of arrays of 21 landmarks
+
+        // Track last user interaction to show center text after inactivity
+        let lastInteraction = Date.now();
+        const FS_INACTIVITY_MS = 60000; // 60 seconds (1 minute)
+
+        // Ensure artwork remains visible for at least MIN_VISIBLE_MS after last draw
+        let lastDrawTime = 0;
+        const MIN_VISIBLE_MS = 30000; // 30 seconds
+        // Auto-clear deadline (set when drawing starts) - artwork will be auto-cleared after this time regardless
+        let autoClearDeadline = 0;
+
+        // Utility: average landmarks across history (produces a single landmarks array)
+        function averageLandmarks(history) {
+            if (!history || history.length === 0) return null;
+            const frames = history.length;
+            const avg = [];
+            const points = history[0].length; // expected 21
+            for (let i = 0; i < points; i++) {
+                let sx = 0, sy = 0, sz = 0;
+                for (let f = 0; f < frames; f++) {
+                    const p = history[f][i];
+                    sx += p[0]; sy += p[1]; sz += (p[2] || 0);
+                }
+                avg.push([sx / frames, sy / frames, sz / frames]);
+            }
+            return avg;
+        }
+
+        // Convert raw video landmark coordinates (px,py) to canvas coordinates
+        function videoToCanvas(px, py) {
+            if (!video) return { x: px, y: py };
+            let srcW = (video.elt && video.elt.videoWidth) ? video.elt.videoWidth : ((video && video.width) ? video.width : 320);
+            let srcH = (video.elt && video.elt.videoHeight) ? video.elt.videoHeight : ((video && video.height) ? video.height : 240);
+
+            let tx = px;
+            let ty = py;
+
+            // Apply rotation transform depending on physical camera mounting
+            switch (cameraRotation) {
+                case '90':
+                    // rotate 90 CW: (x,y) -> (y, srcW - x)
+                    tx = py;
+                    ty = srcW - px;
+                    [srcW, srcH] = [srcH, srcW];
+                    break;
+                case '180':
+                    // rotate 180: (x,y) -> (srcW - x, srcH - y)
+                    tx = srcW - px;
+                    ty = srcH - py;
+                    break;
+                case '270':
+                    // rotate 90 CCW: (x,y) -> (srcH - y, x)
+                    tx = srcH - py;
+                    ty = px;
+                    [srcW, srcH] = [srcH, srcW];
+                    break;
+                default:
+                    // 0 deg: no transform
+                    break;
+            }
+
+            // Mirror if requested (for installations using mirrored camera)
+            if (cameraFlip) {
+                tx = srcW - tx;
+            }
+
+            const nx = tx / Math.max(1, srcW);
+            const ny = ty / Math.max(1, srcH);
+
+            return { x: nx * width, y: ny * height };
+        }
+
+        // Settings
+        let currentPattern = 'mandala';
+        let symmetry = 8;
+        let complexity = 5;
+        let trailAmount = 50;
+        let colorMode = 'white';
+        
+        // Color palettes
+        const colorPalettes = {
+            white: ['#ffffff'],
+            rainbow: ['#ff0000', '#ff7f00', '#ffff00', '#00ff00', '#0000ff', '#4b0082', '#9400d3'],
+            golden: ['#ffd700', '#ffed4e', '#fff59d', '#ffeb3b', '#ffc107'],
+            sunset: ['#ff6b6b', '#f06292', '#ce93d8', '#9575cd', '#7986cb'],
+            ocean: ['#00bcd4', '#26c6da', '#4dd0e1', '#80deea', '#b2ebf2'],
+            forest: ['#2e7d32', '#43a047', '#66bb6a', '#81c784', '#a5d6a7'],
+            neon: ['#ff00ff', '#00ffff', '#39ff14', '#ff0066', '#ffd700'],
+            psychedelic: ['#ff007f', '#ff7f00', '#7fff00', '#00ffbf', '#007fff', '#bf00ff'],
+            pastel: ['#ffd1dc', '#ffefd5', '#d6f5d6', '#cfe8ff', '#f3e6ff'],
+            aurora: ['#00f7ff', '#7bffb2', '#e1ff7b', '#ff7bf3'],
+            cotton: ['#ffdbe9', '#ffe4b5', '#e6f7ff']
+        };
+        
+        function hexToRgb(hex) {
+            // returns [r,g,b]
+            const h = hex.replace('#', '');
+            const bigint = parseInt(h, 16);
+            return [(bigint >> 16) & 255, (bigint >> 8) & 255, bigint & 255];
+        }
+        
+        let currentColorIndex = 0;
+        let frameCounter = 0;
+        // Animated stamp overlays for giving life to persistent kolam elements
+        let stamps = [];
+
+        // setup and sketch initialization
+        function setup() {
+            // Create canvas that fits the container
+            const container = document.getElementById('canvas-container');
+            const containerWidth = container.offsetWidth;
+            const containerHeight = Math.min(window.innerHeight * 0.6, 500);
+            
+            canvas = createCanvas(containerWidth, containerHeight);
+            canvas.parent('canvas-container');
+            
+            // Create graphics buffer for kolam patterns
+            kolamGraphics = createGraphics(containerWidth, containerHeight);
+            kolamGraphics.clear();
+            
+            // Initialize camera (robust handling)
+            initCamera();
+        }
+
+        // Utility: model-ready handler
+        function modelReady() {
+            console.log('Hand tracking model loaded!');
+            updateHandStatus('Ready', '#10b981');
+            // Hide loading overlay
+            setTimeout(() => {
+                document.getElementById('loadingOverlay').style.display = 'none';
+            }, 500);
+        }
+
+        function gotResults(results) {
+            predictions = results;
+
+            const miniContainer = document.getElementById('miniPreviewContainer');
+            const handPresence = document.getElementById('handPresence');
+
+            if (predictions.length > 0) {
+                // Reset missed frame counter when hand returns
+                missedFrames = 0;
+                // Track how long the hand has been continuously present
+                handPresentFrames++;
+
+                // Refresh last interaction timestamp
+                lastInteraction = Date.now();
+
+                // Push landmarks into history (deep copy)
+                try {
+                    const copy = predictions[0].landmarks.map(p => [p[0], p[1], p[2] || 0]);
+                    landmarkHistory.push(copy);
+                    if (landmarkHistory.length > LANDMARK_HISTORY) landmarkHistory.shift();
+                } catch (e) { console.warn('landmarkHistory push failed', e); }
+
+                // Immediate hide: if averaged landmarks indicate a draw gesture, hide the FS center text right away
+                try {
+                    const averaged = averageLandmarks(landmarkHistory) || predictions[0].landmarks;
+                    const instantGesture = detectGesture(averaged);
+                    if (instantGesture === 'draw') {
+                        const fsCenterTextEl = document.getElementById('fsCenterText');
+                        if (fsCenterTextEl) fsCenterTextEl.classList.add('hidden');
+                    }
+                } catch (e) { /* ignore detection errors */ }
++
+                updateHandStatus('Hand detected', '#10b981');
+                if (miniContainer) miniContainer.classList.add('hand-detected');
+                if (handPresence) handPresence.textContent = 'Hand';
+                processHandGesture(predictions[0]);
+            } else {
+                // Reset continuous-hand counter
+                handPresentFrames = 0;
+                // Also clear landmark history on extended absence
+                missedFrames++;
+                if (missedFrames >= MISSED_FRAMES_TO_RESET) {
+                    landmarkHistory = [];
+                }
+
+                // Brief dropout tolerance: do not immediately clear or stop drawing on a single missed frame
+                if (missedFrames < MISSED_FRAMES_TO_RESET) {
+                    updateHandStatus('No hand (brief)', '#f59e0b');
+                    if (miniContainer) miniContainer.classList.remove('hand-detected');
+                    if (handPresence) handPresence.textContent = 'No hand';
+                    // Do not flip drawing state yet; allow short interruptions
+                } else {
+                    // Extended absence -> stop drawing but do not clear the artwork automatically
+                    updateHandStatus('No hand detected', '#fbbf24');
+                    if (miniContainer) miniContainer.classList.remove('hand-detected');
+                    if (handPresence) handPresence.textContent = 'No hand';
+                    isDrawing = false;
+                    lastDetectedGesture = 'none';
+                    gestureStableCount = 0;
+                }
+            }
+        }
+
+        function detectGesture(landmarks) {
+            // Use averaged landmarks if available
+            if (!landmarks) return 'none';
+
+            const wrist = landmarks[0];
+            const indexTip = landmarks[8];
+            const indexPip = landmarks[6];
+            const indexBase = landmarks[5];
+            const middleTip = landmarks[12];
+            const middlePip = landmarks[10];
+            const middleBase = landmarks[9];
+            const ringTip = landmarks[16];
+            const ringPip = landmarks[14];
+            const ringBase = landmarks[13];
+            const pinkyTip = landmarks[20];
+            const pinkyPip = landmarks[18];
+            const pinkyBase = landmarks[17];
+
+            // Robust palm size: use multiple distances to avoid small values when hand is turned
+            const d1 = distance(wrist[0], wrist[1], middleBase[0], middleBase[1]);
+            const d2 = distance(indexBase[0], indexBase[1], pinkyBase[0], pinkyBase[1]);
+            const palmSize = Math.max(1, d1, d2);
+
+            // For each finger, compute tip->pip ratio normalized by pip->base
+            function extendedByRatio(tip, pip, base) {
+                const a = distance(tip[0], tip[1], pip[0], pip[1]);
+                const b = Math.max(1, distance(pip[0], pip[1], base[0], base[1]));
+                const ratio = a / b; // > ~0.9 means finger is extended significantly
+                return ratio > 0.85;
+            }
+
+            const indexExtended = extendedByRatio(indexTip, indexPip, indexBase);
+            const middleExtended = extendedByRatio(middleTip, middlePip, middleBase);
+            const ringExtended = extendedByRatio(ringTip, ringPip, ringBase);
+            const pinkyExtended = extendedByRatio(pinkyTip, pinkyPip, pinkyBase);
+
+            const extendedCount = [indexExtended, middleExtended, ringExtended, pinkyExtended].filter(Boolean).length;
+
+            // Interpret gestures (hand-centric): any single extended finger => draw, two fingers => pause, 4+ => clear
+            if (extendedCount >= 4) {
+                return 'clear'; // open palm
+            }
+            if (extendedCount === 1) {
+                return 'draw'; // single finger (hand-aware)
+            }
+            if (extendedCount === 2) {
+                return 'pause'; // two-finger pause
+            }
+
+            return 'none';
+        }
+
+        function processHandGesture(hand) {
+            // Use averaged landmarks if we have a history to reduce jitter
+            const averaged = averageLandmarks(landmarkHistory) || (hand && hand.landmarks);
+            const landmarks = averaged || (hand && hand.landmarks);
+            if (!landmarks) return;
+
+            // Use averaged index tip for smoother pointer
+            const indexTip = landmarks[8];
+            const coords = videoToCanvas(indexTip[0], indexTip[1]);
+            const x = coords.x;
+            const y = coords.y;
+
+            // Detect gestures using averaged landmarks
+            const gesture = detectGesture(landmarks);
+            updateGestureStatus(gesture);
+
+            // Gesture stability (require a variable number of consistent frames to act)
+            if (gesture === lastDetectedGesture) {
+                gestureStableCount++;
+            } else {
+                lastDetectedGesture = gesture;
+                gestureStableCount = 1;
+            }
+
+            // Require more stability for destructive actions (clear) to avoid accidental erases
+            let requiredStable = 2;
+            if (gesture === 'draw') requiredStable = 3;
+            if (gesture === 'pause') requiredStable = 3;
+            if (gesture === 'clear') requiredStable = 6;
+
+            const stable = gestureStableCount >= requiredStable;
+
+            // Apply gesture actions only when stable, but keep drawing continuity if already drawing
+            if (stable) {
+                if (gesture === 'draw') {
+                    if (!isDrawing) {
+                        isDrawing = true;
+                        lastX = x;
+                        lastY = y;
+                    }
+                } else if (gesture === 'pause') {
+                    isDrawing = false;
+                } else if (gesture === 'clear') {
+                    // Palm gesture no longer triggers immediate clear; auto-clear timer handles clearing.
+                    // Keep the gesture recognized but do not call clearKolam here.
+                    // Optionally you can show a UI hint; ignoring for now.
+                    // isDrawing remains unchanged for palm gestures.
+                }
+            }
+
+            // If drawing mode is active, draw using the current (smoothed) finger position
+            if (isDrawing) {
+                drawKolam(x, y);
+            }
+
+            // Update last position for next frame
+            lastX = x;
+            lastY = y;
+        }
+
+        function drawKolam(x, y) {
+            if (!isDrawing) {
+                isDrawing = true;
+                lastX = x;
+                lastY = y;
+                return;
+            }
+            
+            // Get current color
+            const colors = colorPalettes[colorMode];
+            const color = colors[currentColorIndex % colors.length];
+            
+            kolamGraphics.push();
+            kolamGraphics.stroke(color);
+            kolamGraphics.strokeWeight(2);
+            kolamGraphics.noFill();
+            
+            // Draw symmetrical pattern
+            const centerX = width / 2;
+            const centerY = height / 2;
+            
+            for (let i = 0; i < symmetry; i++) {
+                const angle = (TWO_PI / symmetry) * i;
+                
+                kolamGraphics.push();
+                kolamGraphics.translate(centerX, centerY);
+                kolamGraphics.rotate(angle);
+                
+                // Calculate relative position
+                const relX = x - centerX;
+                const relY = y - centerY;
+                const relLastX = lastX - centerX;
+                const relLastY = lastY - centerY;
+                
+                // Draw pattern element
+                drawPatternElement(relLastX, relLastY, relX, relY);
+                
+                kolamGraphics.pop();
+            }
+            
+            kolamGraphics.pop();
+            
+            // Update color index for rainbow effect
+            if (colorMode === 'rainbow' && frameCounter % 5 === 0) {
+                currentColorIndex++;
+            }
+
+            // Register a lightweight stamp for animated overlay (keeps the raster static but adds animated highlights)
+            try {
+                stamps.push({ x: x, y: y, color: color, pattern: currentPattern, t: frameCounter, seed: Math.random() });
+                // Limit memory usage
+                if (stamps.length > 400) stamps.shift();
+            } catch (e) { console.warn('stamp push failed', e); }
+            // Refresh last interaction timestamp
+            lastInteraction = Date.now();
+            // Record last draw time to enforce minimum visible duration
+            // If drawing just started (isDrawing turned true by this call), set an auto-clear 30s deadline
+            if (!autoClearDeadline) {
+                autoClearDeadline = Date.now() + MIN_VISIBLE_MS;
+            }
+            lastDrawTime = Date.now();
+        }
+
+        function drawPatternElement(x1, y1, x2, y2) {
+            switch (currentPattern) {
+                case 'mandala':
+                    drawMandalaElement(x1, y1, x2, y2);
+                    break;
+                case 'lotus':
+                    drawLotusElement(x1, y1, x2, y2);
+                    break;
+                case 'star':
+                    drawStarElement(x1, y1, x2, y2);
+                    break;
+                case 'flower':
+                    drawFlowerElement(x1, y1, x2, y2);
+                    break;
+                case 'spiral':
+                    drawSpiralElement(x1, y1, x2, y2);
+                    break;
+                case 'geometric':
+                    drawGeometricElement(x1, y1, x2, y2);
+                    break;
+                case 'sun':
+                    drawSunElement(x1, y1, x2, y2);
+                    break;
+                case 'chakra':
+                    drawChakraElement(x1, y1, x2, y2);
+                    break;
+                case 'petal':
+                    drawPetalElement(x1, y1, x2, y2);
+                    break;
+                case 'rainbowFlower':
+                    drawRainbowFlowerElement(x1, y1, x2, y2);
+                    break;
+                case 'neonBloom':
+                    drawNeonBloom(x1, y1, x2, y2);
+                    break;
+                case 'confetti':
+                    drawConfetti(x1, y1, x2, y2);
+                    break;
+                case 'prismStar':
+                    drawPrismStar(x1, y1, x2, y2);
+                    break;
+            }
+        }
+
+        // Neon bloom: additive glow petals and strokes
+        function drawNeonBloom(x1, y1, x2, y2) {
+            const cx = x2;
+            const cy = y2;
+            const d = Math.max(10, distance(x1, y1, x2, y2));
+            const rings = 4;
+            const colors = colorPalettes.neon || colorPalettes.rainbow;
+
+            kolamGraphics.push();
+            try { kolamGraphics.blendMode(ADD); } catch (e) {}
+
+            for (let r = 0; r < rings; r++) {
+                const radius = d * (0.5 + r * 0.6);
+                const petals = 6 + r * 2;
+                for (let p = 0; p < petals; p++) {
+                    const angle = (p / petals) * TWO_PI + r * 0.2 + frameCounter * 0.01;
+                    const px = cx + Math.cos(angle) * radius;
+                    const py = cy + Math.sin(angle) * radius;
+                    const c = hexToRgb(colors[(currentColorIndex + p) % colors.length]);
+                    kolamGraphics.noStroke();
+                    kolamGraphics.fill(c[0], c[1], c[2], 120 - r * 20);
+                    kolamGraphics.ellipse(px, py, d * 0.9 - r * 6, d * 0.5 - r * 3);
+                }
+            }
+
+            try { kolamGraphics.blendMode(BLEND); } catch (e) {}
+            kolamGraphics.pop();
+        }
+
+        // Confetti: small colorful particles
+        function drawConfetti(x1, y1, x2, y2) {
+            const cx = x2;
+            const cy = y2;
+            const count = 18 + complexity * 2;
+            const colors = colorPalettes[colorMode] || colorPalettes.rainbow;
+
+            for (let i = 0; i < count; i++) {
+                const angle = random(0, TWO_PI);
+                const rr = random(2, Math.max(6, complexity * 2));
+                const rad = random(0, Math.max(20, distance(x1, y1, x2, y2)));
+                const px = cx + Math.cos(angle) * rad;
+                const py = cy + Math.sin(angle) * rad;
+                const c = hexToRgb(colors[(currentColorIndex + i) % colors.length]);
+                kolamGraphics.noStroke();
+                kolamGraphics.fill(c[0], c[1], c[2], 200);
+                kolamGraphics.ellipse(px, py, rr, rr);
+            }
+        }
+
+        // Prism star: layered multi-color star
+        function drawPrismStar(x1, y1, x2, y2) {
+            const cx = x2;
+            const cy = y2;
+            const size = Math.max(12, distance(x1, y1, x2, y2) * 0.6 + complexity * 2);
+            const layers = 5;
+            const colors = colorPalettes.psychedelic || colorPalettes.rainbow;
+
+            for (let l = 0; l < layers; l++) {
+                const s = size * (1 - l * 0.12);
+                const strokeW = Math.max(1, 4 - l);
+                const c = hexToRgb(colors[(currentColorIndex + l) % colors.length]);
+                kolamGraphics.push();
+                kolamGraphics.stroke(c[0], c[1], c[2], 200 - l * 20);
+                kolamGraphics.strokeWeight(strokeW);
+                kolamGraphics.noFill();
+                drawStar(kolamGraphics, cx, cy, s, s * 0.4, 6 + l);
+                kolamGraphics.pop();
+            }
+        }
+
+        function drawMandalaElement(x1, y1, x2, y2) {
+            kolamGraphics.line(x1, y1, x2, y2);
+            
+            // Add decorative circles
+            const dist = distance(x1, y1, x2, y2);
+            if (dist > 20 && frameCounter % 10 === 0) {
+                const radius = complexity * 2;
+                kolamGraphics.circle(x2, y2, radius);
+            }
+        }
+
+        function drawLotusElement(x1, y1, x2, y2) {
+            // Draw curved petal shapes
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2;
+            const offsetX = (y2 - y1) * 0.3;
+            const offsetY = (x1 - x2) * 0.3;
+            
+            kolamGraphics.bezier(
+                x1, y1,
+                midX + offsetX, midY + offsetY,
+                midX - offsetX, midY - offsetY,
+                x2, y2
+            );
+        }
+
+        function drawStarElement(x1, y1, x2, y2) {
+            kolamGraphics.line(x1, y1, x2, y2);
+            
+            // Add star points
+            if (frameCounter % 15 === 0) {
+                const size = complexity * 3;
+                drawStar(kolamGraphics, x2, y2, size, size * 0.5, 5);
+            }
+        }
+
+        function drawFlowerElement(x1, y1, x2, y2) {
+            // Draw with petal-like curves
+            const angle = atan2(y2 - y1, x2 - x1);
+            const dist = distance(x1, y1, x2, y2);
+            
+            for (let i = 0; i < 3; i++) {
+                const offset = (i - 1) * 0.2;
+                const cx1 = x1 + cos(angle + offset) * dist * 0.3;
+                const cy1 = y1 + sin(angle + offset) * dist * 0.3;
+                const cx2 = x2 + cos(angle - offset) * dist * 0.3;
+                const cy2 = y2 + sin(angle - offset) * dist * 0.3;
+                
+                kolamGraphics.bezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2);
+            }
+        }
+
+        function drawSpiralElement(x1, y1, x2, y2) {
+            // Create spiral effect
+            const steps = complexity;
+            let prevX = x1;
+            let prevY = y1;
+            
+            for (let i = 0; i < steps; i++) {
+                const t = i / steps;
+                const angle = t * TWO_PI * 0.5;
+                const radius = t * distance(x1, y1, x2, y2);
+                
+                const sx = lerp(x1, x2, t) + cos(angle) * radius * 0.3;
+                const sy = lerp(y1, y2, t) + sin(angle) * radius * 0.3;
+                
+                if (i > 0) {
+                    kolamGraphics.line(prevX, prevY, sx, sy);
+                }
+                prevX = sx;
+                prevY = sy;
+            }
+        }
+
+        function drawGeometricElement(x1, y1, x2, y2) {
+            // Draw geometric shapes
+            kolamGraphics.line(x1, y1, x2, y2);
+            
+            if (frameCounter % 20 === 0) {
+                const size = complexity * 4;
+                kolamGraphics.rectMode(CENTER);
+                kolamGraphics.push();
+                kolamGraphics.translate(x2, y2);
+                kolamGraphics.rotate(frameCounter * 0.01);
+                kolamGraphics.noFill();
+                kolamGraphics.rect(0, 0, size, size);
+                kolamGraphics.pop();
+            }
+        }
+
+        function drawSunElement(x1, y1, x2, y2) {
+            kolamGraphics.line(x1, y1, x2, y2);
+            
+            // Add sun rays
+            if (frameCounter % 12 === 0) {
+                const rays = 8;
+                const radius = complexity * 5;
+                
+                for (let i = 0; i < rays; i++) {
+                    const angle = (TWO_PI / rays) * i;
+                    const rx = x2 + cos(angle) * radius;
+                    const ry = y2 + sin(angle) * radius;
+                    kolamGraphics.line(x2, y2, rx, ry);
+                }
+            }
+        }
+
+        function drawChakraElement(x1, y1, x2, y2) {
+            // Draw intricate chakra pattern
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2;
+            
+            kolamGraphics.line(x1, y1, x2, y2);
+            
+            // Add circular elements
+            if (distance(x1, y1, x2, y2) > 15) {
+                const radius = complexity * 2;
+                kolamGraphics.circle(midX, midY, radius);
+                
+                // Inner details
+                for (let i = 0; i < 6; i++) {
+                    const angle = (TWO_PI / 6) * i;
+                    const ix = midX + cos(angle) * radius * 0.5;
+                    const iy = midY + sin(angle) * radius * 0.5;
+                    kolamGraphics.circle(ix, iy, radius * 0.2);
+                }
+            }
+        }
+
+        // New: petal burst element - colorful overlapping petals
+        function drawPetalElement(x1, y1, x2, y2) {
+            const centerX = x2;
+            const centerY = y2;
+            const distVal = Math.max(10, distance(x1, y1, x2, y2));
+            const petals = 7 + Math.floor(complexity / 2);
+            const petalSize = Math.max(12, distVal * 0.6 + complexity * 2);
+
+            for (let i = 0; i < petals; i++) {
+                const angle = (i / petals) * TWO_PI + (frameCounter * 0.01) * (i % 2 === 0 ? 1 : -1);
+                kolamGraphics.push();
+                kolamGraphics.translate(centerX, centerY);
+                kolamGraphics.rotate(angle);
+
+                const colors = colorPalettes[colorMode] || colorPalettes.rainbow;
+                const cHex = colors[(currentColorIndex + i) % colors.length];
+                const c = hexToRgb(cHex);
+
+                kolamGraphics.noStroke();
+                kolamGraphics.fill(c[0], c[1], c[2], 140);
+                kolamGraphics.ellipse(petalSize, 0, petalSize * 1.8, petalSize * 0.9);
+
+                // inner shading
+                kolamGraphics.fill(c[0], c[1], c[2], 60);
+                kolamGraphics.ellipse(petalSize * 0.6, 0, petalSize * 1.2, petalSize * 0.6);
+                kolamGraphics.pop();
+            }
+
+            // center dot
+            const centerColor = colorPalettes[colorMode][currentColorIndex % colorPalettes[colorMode].length];
+            const cc = hexToRgb(centerColor);
+            kolamGraphics.fill(cc[0], cc[1], cc[2], 220);
+            kolamGraphics.circle(centerX, centerY, petalSize * 0.6);
+        }
+
+        // New: animated rainbow flower with layered rings
+        function drawRainbowFlowerElement(x1, y1, x2, y2) {
+            const centerX = x2;
+            const centerY = y2;
+            const distVal = Math.max(10, distance(x1, y1, x2, y2));
+            const layers = Math.max(3, Math.floor(distVal / 18));
+            const base = Math.max(12, complexity * 2 + distVal * 0.15);
+            const colors = colorPalettes.rainbow;
+
+            for (let l = 0; l < layers; l++) {
+                const radius = base + l * (distVal / layers) + Math.sin(frameCounter * 0.04 + l) * 6;
+                const colorIdx = (currentColorIndex + l) % colors.length;
+                const c = hexToRgb(colors[colorIdx]);
+
+                kolamGraphics.noStroke();
+                kolamGraphics.fill(c[0], c[1], c[2], 150 - l * 10);
+
+                kolamGraphics.beginShape();
+                const petals = 12 + l * 2;
+                for (let p = 0; p < petals; p++) {
+                    const a = (p / petals) * TWO_PI;
+                    const rx = Math.cos(a) * (radius + Math.sin(frameCounter * 0.03 + p) * 4);
+                    const ry = Math.sin(a) * (radius + Math.cos(frameCounter * 0.03 + p) * 4);
+                    kolamGraphics.vertex(centerX + rx, centerY + ry);
+                }
+                kolamGraphics.endShape(CLOSE);
+            }
+        }
+
+        function draw() {
+            // Background with trail effect
+            const alpha = map(trailAmount, 0, 100, 255, 10);
+            background(0, alpha);
+            
+            // Draw video feed if visible
+            if (videoVisible && video) {
+                push();
+                tint(255, 50);
+                translate(width, 0);
+                scale(-1, 1);
+                image(video, 0, 0, width, height);
+                pop();
+            }
+            
+            // Draw kolam patterns
+            image(kolamGraphics, 0, 0);
+
+            // Animated overlays for stamps: only animate while the finger is down
+            if (stamps.length > 0 && isDrawing) {
+                drawAnimatedStamps();
+            }
+            
+            // Draw hand indicator
+            if (predictions.length > 0) {
+                const indexTip = predictions[0].landmarks[8];
+                const coords = videoToCanvas(indexTip[0], indexTip[1]);
+                const targetX = coords.x;
+                const targetY = coords.y;
+
+                if (pointerX === null) {
+                    pointerX = targetX;
+                    pointerY = targetY;
+                } else {
+                    // smooth pointer to reduce jitter
+                    pointerX = lerp(pointerX, targetX, pointerSmoothing);
+                    pointerY = lerp(pointerY, targetY, pointerSmoothing);
+                }
+
+                push();
+                noStroke();
+
+                // Outer glow
+                for (let i = 3; i > 0; i--) {
+                    fill(251, 191, 36, 30);
+                    circle(pointerX, pointerY, 20 + i * 10);
+                }
+
+                // Main indicator
+                fill(251, 191, 36, 200);
+                circle(pointerX, pointerY, 20);
+
+                // Center dot
+                fill(255);
+                circle(pointerX, pointerY, 8);
+
+                pop();
+            }
+            
+            frameCounter++;
+        }
+
+        // Subtle animated highlights/pulses around recent stamps (runs on main canvas, additive blending)
+        function drawAnimatedStamps() {
+            push();
+            blendMode(ADD);
+            noFill();
+
+            for (let i = stamps.length - 1; i >= 0; i--) {
+                const s = stamps[i];
+                const age = frameCounter - (s.t || 0);
+                // Only animate recent stamps for performance
+                if (age > 240) continue;
+
+                const life = 1.0 - Math.min(1, age / 120);
+                const pulse = 1 + Math.sin((frameCounter * 0.08) + s.seed * 10) * 0.25;
+
+                // convert s.color (hex) to rgb
+                const rgb = hexToRgb(s.color || '#ffffff');
+                const r = rgb[0], g = rgb[1], b = rgb[2];
+
+                stroke(r, g, b, 60 * life);
+                strokeWeight(2 + 2 * (1 - life) + Math.abs(Math.sin(frameCounter * 0.05 + s.seed)));
+
+                push();
+                translate(s.x, s.y);
+                // Draw a pulsing ring
+                const radius = 12 + (1 - life) * 40 * pulse;
+                circle(0, 0, radius);
+                // small rotating petals as accents
+                rotate(frameCounter * 0.01 + s.seed);
+                for (let p = 0; p < 6; p++) {
+                    const a = (TWO_PI / 6) * p;
+                    const px = Math.cos(a) * (radius * 0.6);
+                    const py = Math.sin(a) * (radius * 0.6);
+                    stroke(r, g, b, 30 * life);
+                    strokeWeight(1);
+                    circle(px, py, 6 + Math.sin(frameCounter * 0.05 + s.seed * 5 + p) * 3);
+                }
+                pop();
+            }
+
+            blendMode(BLEND);
+            pop();
+        }
+
+        function clearKolam(force) {
+            // Immediate clear if forced (via UI or palm gesture) or if deadline passed
+            try {
+                const now = Date.now();
+                if (!force && autoClearDeadline && (now < autoClearDeadline)) {
+                    // Not forced and deadline not reached yet -> ignore
+                    return;
+                }
+            } catch (e) {}
+
+            kolamGraphics.clear();
+            background(0);
+            // clear animated stamps as well
+            stamps = [];
+            lastDrawTime = 0;
+            autoClearDeadline = 0;
+            // hide timer UI
+            try { const t = document.getElementById('clearTimer'); if (t) t.classList.add('hidden'); } catch(e){}
+         }
+
+        function drawStar(g, x, y, radius1, radius2, npoints) {
+            const angle = TWO_PI / npoints;
+            const halfAngle = angle / 2.0;
+            
+            g.beginShape();
+            for (let a = -PI/2; a < TWO_PI - PI/2; a += angle) {
+                let sx = x + cos(a) * radius1;
+                let sy = y + sin(a) * radius1;
+                g.vertex(sx, sy);
+                sx = x + cos(a + halfAngle) * radius2;
+                sy = y + sin(a + halfAngle) * radius2;
+                g.vertex(sx, sy);
+            }
+            g.endShape(CLOSE);
+        }
+
+        function distance(x1, y1, x2, y2) {
+            return sqrt(pow(x2 - x1, 2) + pow(y2 - y1, 2));
+        }
+
+        function updateHandStatus(status, color) {
+            const statusElement = document.getElementById('handStatus');
+            const statusText = document.getElementById('handStatusText');
+            if (statusElement && statusText) {
+                const indicator = statusElement.querySelector('span');
+                indicator.style.backgroundColor = color;
+                statusText.textContent = status;
+            }
+        }
+
+        function updateGestureStatus(gesture) {
+            const statusElement = document.getElementById('gestureStatus');
+            if (statusElement) {
+                const messages = {
+                    'draw': '✏️ Drawing',
+                    'pause': '⏸️ Paused',
+                    'clear': '🗑️ Clearing',
+                    'none': '👋 Ready to draw'
+                };
+                statusElement.textContent = messages[gesture] || 'Ready';
+            }
+        }
+
+        // Initialize camera with improved error handling and secure-context check
+        function initCamera() {
+            // If ml5 or the handpose method isn't available yet, try loading a compatible ml5 and retry
+            if (typeof ml5 === 'undefined' || typeof ml5.handpose !== 'function') {
+                const loadingMessageEl = document.getElementById('loadingMessage');
+                if (loadingMessageEl) loadingMessageEl.textContent = 'Loading ml5 handpose library...';
+
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/ml5@0.12.2/dist/ml5.min.js';
+                script.onload = () => {
+                    console.log('Loaded fallback ml5@0.12.2');
+                    // Re-run initialization after library loads
+                    setTimeout(initCamera, 50);
+                };
+                script.onerror = () => {
+                    if (loadingMessageEl) loadingMessageEl.textContent = 'Failed to load ml5 library. Check your connection.';
+                    updateHandStatus('ml5 Load Error', '#ef4444');
+                };
+                document.head.appendChild(script);
+                return;
+            }
+
+            const loadingMessageEl = document.getElementById('loadingMessage');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (loadingMessageEl) loadingMessageEl.textContent = 'Camera not supported in this browser.';
+                updateHandStatus('Camera Unsupported', '#ef4444');
+                return;
+            }
+
+            // getUserMedia requires a secure context (https) except for localhost
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                if (loadingMessageEl) loadingMessageEl.innerHTML = 'Camera requires a secure origin (HTTPS). Serve the page from <code>http://localhost</code> or use HTTPS.';
+                updateHandStatus('Secure Context Required', '#ef4444');
+                return;
+            }
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+                .then(stream => {
+                    // Create a p5 video element and attach the MediaStream to avoid multiple permission prompts
+                    video = createCapture(VIDEO, () => {});
+
+                    if (video && video.elt) {
+                        try {
+                            video.elt.srcObject = stream;
+                            // Try to play the video (some browsers require a play call)
+                            if (typeof video.elt.play === 'function') {
+                                video.elt.play().catch(() => {});
+                            }
+                        } catch (e) {
+                            console.warn('Failed to set srcObject on p5 video element, falling back to URL.createObjectURL', e);
+                            try {
+                                video.elt.src = window.URL.createObjectURL(stream);
+                                if (typeof video.elt.play === 'function') {
+                                    video.elt.play().catch(() => {});
+                                }
+                            } catch (e2) {
+                                console.warn('Fallback failed', e2);
+                            }
+                        }
+
+                        video.size(320, 240);
+                        video.hide();
+
+                        // Attach stream to the mini preview element (center overlay) so user can see small camera feed
+                        const mini = document.getElementById('miniPreview');
+                        const miniContainer = document.getElementById('miniPreviewContainer');
+                        if (mini) {
+                            try {
+                                mini.srcObject = stream;
+                                mini.play().catch(() => {});
+                            } catch (err) {
+                                mini.src = window.URL.createObjectURL(stream);
+                                mini.play().catch(() => {});
+                            }
+                            if (miniContainer) miniContainer.classList.remove('hidden');
+                        }
+
+                        // Save stream reference and mark camera active
+                        cameraStream = stream;
+                        cameraActive = true;
+                    }
+
+                    // Initialize handpose with the p5 video element
+                    handpose = ml5.handpose(video, {
+                        maxHands: 1,
+                        detectionConfidence: 0.8,
+                        flipHorizontal: true
+                    }, modelReady);
+
+                    handpose.on('predict', gotResults);
+                })
+                .catch(err => {
+                    console.error('Camera error:', err);
+                    if (loadingMessageEl) {
+                        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                            loadingMessageEl.textContent = 'Camera access denied. Please enable camera permissions in your browser settings.';
+                        } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                            loadingMessageEl.textContent = 'No camera found. Please connect a camera and try again.';
+                        } else {
+                            loadingMessageEl.textContent = 'Unable to access camera: ' + (err.message || err.name);
+                        }
+                    }
+                    updateHandStatus('Camera Error', '#ef4444');
+                });
+        }
+
+        // Stop camera and clean up handpose + UI
+        function stopCamera() {
+            try {
+                if (cameraStream && cameraStream.getTracks) {
+                    cameraStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+                }
+            } catch (e) { console.warn('Error stopping camera tracks', e); }
+
+            cameraActive = false;
+            cameraStream = null;
+
+            try {
+                if (handpose) {
+                    if (typeof handpose.removeListener === 'function') {
+                        try { handpose.removeListener('predict', gotResults); } catch (e) {}
+                    }
+                    // If ml5 exposes dispose in some versions
+                    if (typeof handpose.dispose === 'function') {
+                        try { handpose.dispose(); } catch (e) {}
+                    }
+                }
+            } catch (e) { console.warn('Error cleaning up handpose', e); }
+            handpose = null;
+
+            const mini = document.getElementById('miniPreview');
+            const miniContainer = document.getElementById('miniPreviewContainer');
+            if (mini) {
+                try { mini.pause(); mini.srcObject = null; mini.removeAttribute('src'); } catch (e) {}
+            }
+            if (miniContainer) miniContainer.classList.add('hidden');
+
+            if (video) {
+                try {
+                    if (video.elt && typeof video.elt.pause === 'function') video.elt.pause();
+                    // remove p5 video element so createCapture in initCamera will recreate it cleanly
+                    if (typeof video.remove === 'function') video.remove();
+                } catch (e) {}
+                video = null;
+            }
+
+            updateHandStatus('Camera Stopped', '#f59e0b');
+            updateGestureStatus('none');
+        }
+
+		// Event listeners
+		document.addEventListener('DOMContentLoaded', () => {
+			// Pattern selection
+			document.querySelectorAll('.pattern-preview').forEach(el => {
+				el.addEventListener('click', (e) => {
+					document.querySelectorAll('.pattern-preview').forEach(p => p.classList.remove('active'));
+					el.classList.add('active');
+					currentPattern = el.dataset.pattern;
+				});
+			});
+			
+			// Settings
+			document.getElementById('symmetry').addEventListener('change', (e) => {
+				symmetry = parseInt(e.target.value);
+			});
+			
+			document.getElementById('complexity').addEventListener('input', (e) => {
+				complexity = parseInt(e.target.value);
+				document.getElementById('complexityValue').textContent = e.target.value;
+			});
+			
+			document.getElementById('trail').addEventListener('input', (e) => {
+				trailAmount = parseInt(e.target.value);
+				document.getElementById('trailValue').textContent = e.target.value + '%';
+			});
+			
+			document.getElementById('colorMode').addEventListener('change', (e) => {
+				colorMode = e.target.value;
+				currentColorIndex = 0;
+			});
+			
+			// Actions
+			document.getElementById('clearCanvas').addEventListener('click', () => clearKolam(true));
+
+            document.getElementById('toggleVideo').addEventListener('click', () => {
+                videoVisible = !videoVisible;
+                document.getElementById('toggleVideo').textContent = videoVisible ? 'Hide Camera View' : 'Show Camera View';
+            });
+
+            document.getElementById('downloadImage').addEventListener('click', () => {
+                saveCanvas('kolam-vision', 'png');
+            });
+
+            // Full-screen helper: adjust canvas and preserve existing drawing when resizing
+            function adjustCanvasSize() {
+                if (typeof resizeCanvas !== 'function' || typeof createGraphics !== 'function') {
+                    // p5 not ready yet
+                    setTimeout(adjustCanvasSize, 200);
+                    return;
+                }
+
+                const container = document.getElementById('canvas-container');
+                const w = container.offsetWidth;
+                const h = container.offsetHeight;
+
+                // If layout hasn't settled or container is temporarily too small, retry shortly
+                if (!w || !h || w < 50 || h < 50) {
+                    setTimeout(adjustCanvasSize, 200);
+                    return;
+                }
+
+                // If the user is actively drawing, postpone resizing to avoid losing in-flight drawing
+                if (typeof isDrawing !== 'undefined' && isDrawing) {
+                    setTimeout(adjustCanvasSize, 300);
+                    return;
+                }
+
+                try {
+                    // Preserve existing drawing by copying into a new buffer and scaling
+                    const old = kolamGraphics || createGraphics(w, h);
+                    const temp = createGraphics(old.width || w, old.height || h);
+                    temp.clear();
+                    temp.image(old, 0, 0);
+
+                    const newG = createGraphics(w, h);
+                    newG.image(temp, 0, 0, w, h);
+                    kolamGraphics = newG;
+
+                    resizeCanvas(w, h);
+                } catch (e) {
+                    // Fallback: just resize canvas and recreate buffer
+                    try {
+                        resizeCanvas(w, h);
+                        kolamGraphics = createGraphics(w, h);
+                    } catch (e2) { console.warn('Resize fallback failed', e2); }
+                }
+            }
+
+            // Full-screen / minimal UI listeners
+            const fsBtn = document.getElementById('toggleFullScreen');
+            const overlay = document.getElementById('overlayInstructions');
+            const fsToolbar = document.getElementById('fsToolbar');
+            const fsCenterText = document.getElementById('fsCenterText');
+
+            fsBtn.addEventListener('click', () => {
+                const entering = !document.body.classList.contains('full-screen-mode');
+                document.body.classList.toggle('full-screen-mode', entering);
+                overlay.classList.toggle('hidden', !entering);
+                fsToolbar.classList.toggle('hidden', !entering);
+                fsCenterText.classList.toggle('hidden', !entering);
+
+                // Hide only the mini camera preview when entering full-screen; keep detection/drawing running
+                const miniContainer = document.getElementById('miniPreviewContainer');
+                if (entering) {
+                    if (miniContainer) miniContainer.classList.add('hidden');
+                } else {
+                    // Restore preview when leaving full-screen if camera is active and user hasn't hidden it
+                    if (miniContainer && cameraActive && videoVisible) miniContainer.classList.remove('hidden');
+                }
+
+                // Give layout more time to settle before resizing to avoid wiping the buffer
+                setTimeout(adjustCanvasSize, 320);
+            });
+
+            // FS toolbar actions
+            // Full-screen register CTA (opens registration in a new tab, then exit full-screen)
+            const FS_REGISTRATION_URL = 'https://example.com/register'; // replace with real registration URL
+            const fsRegisterBtn = document.getElementById('fsRegister');
+            if (fsRegisterBtn) {
+                fsRegisterBtn.addEventListener('click', () => {
+                    try { window.open(FS_REGISTRATION_URL, '_blank'); } catch (e) { console.warn('Unable to open registration link', e); }
+                    // Exit full-screen UI
+                    document.body.classList.remove('full-screen-mode');
+                    overlay.classList.add('hidden');
+                    fsToolbar.classList.add('hidden');
+                    fsCenterText.classList.add('hidden');
+                    setTimeout(adjustCanvasSize, 320);
+                    // Restore mini preview after exiting full-screen if appropriate
+                    const miniContainer = document.getElementById('miniPreviewContainer');
+                    if (miniContainer && cameraActive && videoVisible) miniContainer.classList.remove('hidden');
+                });
+            }
+
+            // Periodic show: display the center text once every 60 seconds while in full-screen,
+            // regardless of hand motion. It will still hide immediately when the user starts drawing.
+            setInterval(() => {
+                if (document.body.classList.contains('full-screen-mode')) {
+                    try {
+                        const fsCenterTextEl = document.getElementById('fsCenterText');
+                        // Only show when not actively drawing
+                        if (fsCenterTextEl && !isDrawing) {
+                            fsCenterTextEl.classList.remove('hidden');
+                        }
+                    } catch (e) { /* ignore DOM errors */ }
+                }
+            }, 60000); // every 60 seconds
+
+            // Countdown timer for auto-clear (updates every 500ms)
+            setInterval(() => {
+                try {
+                    const timerEl = document.getElementById('clearTimer');
+                    if (!timerEl) return;
+                    if (autoClearDeadline && autoClearDeadline > Date.now()) {
+                        const secs = Math.ceil((autoClearDeadline - Date.now()) / 1000);
+                        timerEl.textContent = `Clears in ${secs}s`;
+                        timerEl.classList.remove('hidden');
+                    } else if (autoClearDeadline && autoClearDeadline <= Date.now()) {
+                        // deadline reached -> perform automatic clear
+                        clearKolam(true);
+                        timerEl.classList.add('hidden');
+                    } else {
+                        // no deadline -> hide timer
+                        timerEl.classList.add('hidden');
+                    }
+                } catch (e) {}
+            }, 500);
+
+            window.addEventListener('resize', () => {
+                if (document.body.classList.contains('full-screen-mode')) {
+                    setTimeout(adjustCanvasSize, 80);
+                }
+            });
+
+            // Camera orientation controls
+            const cameraOrientation = document.getElementById('cameraOrientation');
+            const cameraFlip = document.getElementById('cameraFlip');
+
+            cameraOrientation.addEventListener('change', () => {
+                const value = cameraOrientation.value;
+                const rotation = value === '0' ? 0 : value === '90' ? 1 : value === '180' ? 2 : 3;
+                // Apply rotation CSS transform
+                const container = document.getElementById('canvas-container');
+                container.style.transform = `rotate(${rotation * 90}deg)`;
+            });
+
+            cameraFlip.addEventListener('change', () => {
+                const isChecked = cameraFlip.checked;
+                // Apply horizontal flip using scale transform
+                const container = document.getElementById('canvas-container');
+                container.style.transform = isChecked ? 'scaleX(-1)' : 'scaleX(1)';
+            });
+        });
+    </script>
+</body>
+</html>
